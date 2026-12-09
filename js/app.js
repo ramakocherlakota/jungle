@@ -144,6 +144,7 @@
             panelOpen: state.panelOpen,
             panelSize: state.panelSize,
             sound: state.sound,
+            tigers: state.tigers,
             trees: savedTrees().map((t) => ({
               shape: t.shape, color: t.color, size: t.size, x: t.x, z: t.z, seed: t.seed,
             })),
@@ -172,6 +173,7 @@
     panelOpen: typeof saved.panelOpen === 'boolean' ? saved.panelOpen : true,
     panelSize: Object.assign({ bottom: null, side: null }, saved.panelSize),
     sound: saved.sound === true, // off unless turned on
+    tigers: saved.tigers !== false, // tigers come by unless turned off
   };
   if (!F.ANIMALS[state.animal.kind] || F.ANIMALS[state.animal.kind].visitor) state.animal.kind = 'monkey';
   if (!F.TREE_SHAPES.some((s) => s.id === state.tree.shape)) state.tree.shape = 'coconut';
@@ -1344,7 +1346,7 @@
   const timid = (a) => !kindOf(a).brave && !swims(a) && !kindOf(a).flies;
 
   function callTiger() {
-    if (tigers().length) return;
+    if (!state.tigers || tigers().length) return;
     tigerTimer = rand(70, 130);
     const dir = Math.random() < 0.5 ? 1 : -1;
     const n = Math.random() < 0.35 ? 2 : 1; // sometimes a mother and her cub
@@ -1437,7 +1439,29 @@
 
   function updateTigerButton() {
     const b = $('tiger');
-    if (b) b.disabled = tigers().length > 0;
+    if (b) {
+      b.hidden = !state.tigers;
+      b.disabled = tigers().length > 0;
+    }
+    const c = $('tigersOn');
+    if (c) c.checked = state.tigers;
+  }
+
+  /** Turn the tiger visits on or off. When turned off, any tiger here walks away. */
+  function setTigers(on) {
+    state.tigers = on;
+    if (!on) {
+      for (const a of tigers()) {
+        a.st = 'prowl';
+        a.stops = 1;
+        a.act = null;
+        a.facing = a.dir;
+      }
+    } else {
+      tigerTimer = Math.max(tigerTimer, rand(35, 60));
+    }
+    updateTigerButton();
+    save();
   }
 
   // ---------- a little message on the scene ----------
@@ -3367,6 +3391,8 @@
       }
       callTiger();
     });
+    $('tigersOn').addEventListener('change', (ev) => setTigers(ev.currentTarget.checked));
+    updateTigerButton();
     document.addEventListener('touchstart', () => {}, { passive: true }); // :active on iPhone
 
     setupDivider();

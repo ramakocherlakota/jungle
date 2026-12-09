@@ -56,7 +56,10 @@
 
       <div class="page" data-page="animals">
         <p class="hint">Tap an animal to say hello. Crocodiles live in the pool.</p>
-        <button id="tiger" class="big tigerBtn">🐯 Here comes a tiger!</button>
+        <div class="tigerRow">
+          <label class="check"><input type="checkbox" id="tigersOn" checked> 🐯 Tigers come by</label>
+          <button id="tiger" class="big tigerBtn">Here comes a tiger!</button>
+        </div>
         <div class="group"><h2>Animal</h2><div class="choices" id="kinds"></div></div>
         <div class="group"><h2>Color</h2><div class="swatches" id="animalColors"></div></div>
         <div class="group"><h2>Size</h2><div class="choices" id="animalSizes"></div></div>
