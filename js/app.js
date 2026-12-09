@@ -725,10 +725,8 @@
     Sound.plant();
   }
 
-  function removeTree() {
-    const live = liveTrees();
-    if (!live.length) return;
-    const t = live.reduce((a, b) => (b.id > a.id ? b : a)); // the newest one
+  function removeTree(t) {
+    if (!t || t.leaving) return;
     t.leaving = true;
     afterCountChange();
     Sound.bye();
@@ -790,17 +788,15 @@
     Sound.hello(a.kind);
   }
 
-  function removeAnimal() {
-    for (let i = animals.length - 1; i >= 0; i--) {
-      const a = animals[i];
-      if (a.leaving || a.visitor) continue;
+  function removeAnimal(a) {
+    const i = animals.indexOf(a);
+    if (i >= 0 && !a.leaving && !a.visitor) {
       a.leaving = true;
       if (kindOf(a).flies) flyAway(a);
       else if (swims(a)) a.sinkGoal = 1.6;
       else if (a.st === 'out') animals.splice(i, 1);
       else startRun(a, { type: 'away' });
       Sound.bye();
-      break;
     }
     afterCountChange();
   }
@@ -3067,6 +3063,138 @@
     updateCounts();
   }
 
+  // ---------- choosing which one to remove ----------
+  // "Remove" opens a list of everything there, grouped by kind ("3 monkeys"),
+  // with a little picture of each one. Tap a picture and that one goes.
+
+  let pickerSource = null;
+  let pickerBusy = false;
+
+  function openPicker(source) {
+    pickerSource = source;
+    $('picker').hidden = false;
+    fillPicker(-1);
+  }
+
+  function closePicker() {
+    if (!pickerSource) return;
+    pickerSource = null;
+    $('picker').hidden = true;
+    $('pickerList').innerHTML = '';
+    const back = $('remove');
+    if (back && !back.disabled) back.focus({ preventScroll: true });
+  }
+
+  function fillPicker(focusAt) {
+    if (!pickerSource) return;
+    const groups = pickerSource.groups().filter((g) => g.items.length);
+    if (!groups.length) {
+      closePicker();
+      return;
+    }
+    $('pickerTitle').textContent = pickerSource.title;
+    const list = $('pickerList');
+    list.innerHTML = '';
+    const draws = [];
+    const buttons = [];
+    for (const g of groups) {
+      const n = g.items.length;
+      const sec = document.createElement('section');
+      sec.className = 'pgroup';
+      const h = document.createElement('h3');
+      h.textContent = n + ' ' + (n === 1 ? g.one : g.many);
+      sec.appendChild(h);
+      const row = document.createElement('div');
+      row.className = 'pitems';
+      for (const it of g.items) {
+        const b = document.createElement('button');
+        b.className = 'pitem';
+        b.setAttribute('aria-label', 'Remove this ' + g.one);
+        const cv = document.createElement('canvas');
+        cv.setAttribute('aria-hidden', 'true');
+        const x = document.createElement('span');
+        x.className = 'px';
+        x.setAttribute('aria-hidden', 'true');
+        x.textContent = '✕';
+        b.append(cv, x);
+        const at = buttons.length;
+        b.addEventListener('click', () => {
+          if (pickerBusy) return;
+          pickerBusy = true;
+          it.remove();
+          b.classList.add('gone');
+          setTimeout(() => {
+            pickerBusy = false;
+            fillPicker(at);
+          }, 260);
+        });
+        row.appendChild(b);
+        buttons.push(b);
+        draws.push(() => it.draw(cv));
+      }
+      sec.appendChild(row);
+      list.appendChild(sec);
+    }
+    for (const d of draws) d();
+    const f = focusAt < 0 ? $('pickerDone') : buttons[Math.min(focusAt, buttons.length - 1)];
+    if (f) f.focus({ preventScroll: true });
+  }
+
+  function setupPicker() {
+    $('pickerDone').addEventListener('click', closePicker);
+    $('picker').addEventListener('click', (ev) => {
+      if (ev.target === ev.currentTarget) closePicker();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && pickerSource) closePicker();
+    });
+  }
+
+  /** Group things by kind, in the order the kinds are offered, oldest first. */
+  function groupBy(things, order, keyOf, names, draw, remove) {
+    return order
+      .map((k) => {
+        const [one, many] = names(k);
+        const items = things
+          .filter((o) => keyOf(o) === k)
+          .sort((a, b) => a.id - b.id)
+          .map((o) => ({ draw: (cv) => draw(cv, o), remove: () => remove(o) }));
+        return { one, many, items };
+      });
+  }
+
+  /** "Fox" -> ["fox", "foxes"], with special cases in `irregular`. */
+  function namesFrom(label, irregular) {
+    const one = label.toLowerCase();
+    if (irregular && irregular[one]) return [one, irregular[one]];
+    if (/(x|s|sh|ch)$/.test(one)) return [one, one + 'es'];
+    if (/[^aeiou]y$/.test(one)) return [one, one.slice(0, -1) + 'ies'];
+    return [one, one + 's'];
+  }
+
+  const TREE_NAMES = { coconut: ['coconut palm', 'coconut palms'], banana: ['banana plant', 'banana plants'], kapok: ['jungle tree', 'jungle trees'], bamboo: ['clump of bamboo', 'clumps of bamboo'], fern: ['fern', 'ferns'], termite: ['termite mound', 'termite mounds'] };
+  const ANIMAL_PLURALS = { fox: 'foxes', deer: 'deer' };
+
+  function removeChoices() {
+    if (state.mode === 'trees') {
+      return {
+        title: 'Which tree should go?',
+        groups: () => groupBy(liveTrees(), F.TREE_SHAPES.map((sh) => sh.id), (t) => t.shape,
+          (k) => TREE_NAMES[k] || namesFrom(k),
+          (cv, t) => miniTree(cv, { shape: t.shape, color: t.color, size: t.size, seed: t.seed }, sizeOf(TREE_SIZES, t.size).value / 0.56),
+          removeTree),
+      };
+    }
+    return {
+      title: 'Who should go home?',
+      groups: () => groupBy(animals.filter((a) => !a.leaving && !a.visitor),
+        Object.keys(F.ANIMALS).filter((k) => !F.ANIMALS[k].visitor), (a) => a.kind,
+        (k) => namesFrom(F.ANIMALS[k].label, ANIMAL_PLURALS),
+        (cv, a) => miniAnimal(cv, { kind: a.kind, color: a.color, size: a.size }, sizeOf(ANIMAL_SIZES, a.size).value / 1.25),
+        removeAnimal),
+    };
+  }
+
   let lastCount = -1;
   let lastMode = '';
   function updateCounts() {
@@ -3228,9 +3356,9 @@
     });
     $('remove').addEventListener('click', (ev) => {
       bump(ev.currentTarget);
-      if (state.mode === 'trees') removeTree();
-      else removeAnimal();
+      openPicker(removeChoices());
     });
+    setupPicker();
     $('tiger').addEventListener('click', (ev) => {
       bump(ev.currentTarget);
       if (!liveTrees().length) {

@@ -12,6 +12,7 @@ A calm, phone-friendly jungle. Plant palms and jungle trees around a pool, and w
 - **Wet and dry seasons:** in the wet season it rains every afternoon (and a little at night): grey clouds roll in, rain falls and splashes on the pool, the leaves shine, the frogs croak, and when a daytime shower ends a rainbow comes out. In the dry season the grass turns golden, the pool shrinks a little and the big jungle trees flower pink. Each season lasts two days and nights, or pick 🌧️ wet or 🌾 dry to stay there.
 - **Night:** the day animals go to sleep (little z's float up), fruit bats come out and fireflies glow, with a shooting star now and then (tap it to make a wish).
 - **Binoculars:** tap the binoculars (top left), then tap a tree to look closer. The animals who live there come out and stay while you watch. Tap an animal up close and it answers in its own little voice (with sound on). Drag to look around, and pinch (or use the mouse wheel) to zoom.
+- **Remove…** shows everything that is there, grouped by kind ("2 monkeys, 1 termite mound"), with a little picture of each one: tap the one that should go.
 - Three speeds, and **Just watch** to hide the controls. The screen stays on while you watch.
 
 Plain HTML, CSS and JavaScript with no build step. It works offline once it has loaded, and you can add it to the home screen. Everything is saved on this device only.
