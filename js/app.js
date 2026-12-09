@@ -144,7 +144,6 @@
             panelOpen: state.panelOpen,
             panelSize: state.panelSize,
             sound: state.sound,
-            tigers: state.tigers,
             trees: savedTrees().map((t) => ({
               shape: t.shape, color: t.color, size: t.size, x: t.x, z: t.z, seed: t.seed,
             })),
@@ -173,7 +172,6 @@
     panelOpen: typeof saved.panelOpen === 'boolean' ? saved.panelOpen : true,
     panelSize: Object.assign({ bottom: null, side: null }, saved.panelSize),
     sound: saved.sound === true, // off unless turned on
-    tigers: saved.tigers !== false, // tigers come by unless turned off
   };
   if (!F.ANIMALS[state.animal.kind] || F.ANIMALS[state.animal.kind].visitor) state.animal.kind = 'monkey';
   if (!F.TREE_SHAPES.some((s) => s.id === state.tree.shape)) state.tree.shape = 'coconut';
@@ -782,7 +780,18 @@
 
   function addAnimal() {
     if (animals.filter((a) => !a.leaving && !a.visitor).length >= MAX_ANIMALS) return;
+    if (state.animal.kind === 'tiger' && liveTiger()) {
+      note("This jungle isn't big enough for two tigers! 🐯", 3200);
+      return;
+    }
     const a = makeAnimal(state.animal);
+    if (a.kind === 'tiger') {
+      a.st = 'out';
+      animals.push(a);
+      afterCountChange();
+      tigerComes(a); // here it comes!
+      return;
+    }
     if (swims(a)) placeInPool(a, true);
     else bringIn(a);
     animals.push(a);
@@ -797,6 +806,12 @@
       if (kindOf(a).flies) flyAway(a);
       else if (swims(a)) a.sinkGoal = 1.6;
       else if (a.st === 'out') animals.splice(i, 1);
+      else if (a.kind === 'tiger') {
+        a.st = 'prowl'; // off it pads, out of sight
+        a.stops = 1;
+        a.act = null;
+        a.facing = a.dir;
+      }
       else startRun(a, { type: 'away' });
       Sound.bye();
     }
@@ -1335,46 +1350,42 @@
     ripples(p.x + a.facing * kindOf(a).head[0] * animalScale(a), p.y, 3);
   }
 
-  // ----- tigers come by now and then: everybody hides! -----
+  // ----- the tiger: it lives just out of sight and comes by now and then. Everybody hides! -----
 
   let tigerTimer = rand(35, 60);
   let tigerWasNear = false;
   const tigers = () => animals.filter((a) => a.kind === 'tiger' && !a.gone);
+  const liveTiger = () => tigers().find((a) => !a.leaving);
   const tigerNear = () => tigers().some((a) => a.st !== 'out');
 
   /** Can this animal be scared into hiding? */
   const timid = (a) => !kindOf(a).brave && !swims(a) && !kindOf(a).flies;
 
-  function callTiger() {
-    if (!state.tigers || tigers().length) return;
+  /** The tiger walks in from one side. */
+  function tigerComes(a) {
+    if (!a || a.st !== 'out' || a.leaving) return;
     tigerTimer = rand(70, 130);
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const n = Math.random() < 0.35 ? 2 : 1; // sometimes a mother and her cub
-    for (let i = 0; i < n; i++) {
-      const a = makeAnimal({ kind: 'tiger', color: 'natural', size: i ? 'small' : 'medium' });
-      a.visitor = true;
-      const sc = animalScale(a);
-      a.x = dir > 0 ? -sc * (1.2 + i * 2.2) : W + sc * (1.2 + i * 2.2);
-      a.y = groundY - 1;
-      a.dir = dir;
-      a.facing = dir;
-      a.st = 'prowl';
-      a.stopX = W * rand(0.38, 0.62) - i * dir * sc * 1.6;
-      a.stops = 0;
-      animals.push(a);
-    }
+    const sc = animalScale(a);
+    a.x = dir > 0 ? -sc * 1.2 : W + sc * 1.2;
+    a.y = groundY - 1;
+    a.dir = dir;
+    a.facing = dir;
+    a.st = 'prowl';
+    a.act = null;
+    a.stopX = W * rand(0.38, 0.62);
+    a.stops = 0;
     note('🐯 A tiger is coming! Everybody hide!', 3000);
     Sound.alarm();
-    for (const a of animals) {
-      if (a.leaving || !timid(a) || a.watchTree != null) continue;
-      if (a.st === 'run' || a.st === 'sit') {
-        a.scared = 1.6;
-        startRun(a, groundTarget(a));
-      } else if (a.st === 'peek') {
-        a.pdir = -1;
+    for (const b of animals) {
+      if (b.leaving || !timid(b) || b.watchTree != null) continue;
+      if (b.st === 'run' || b.st === 'sit') {
+        b.scared = 1.6;
+        startRun(b, groundTarget(b));
+      } else if (b.st === 'peek') {
+        b.pdir = -1;
       }
     }
-    updateTigerButton();
   }
 
   function updateTiger(a, dt, sp) {
@@ -1400,7 +1411,10 @@
         }
       }
       const off = a.dir > 0 ? a.x - sc > W + 4 : a.x + sc < -4;
-      if (a.stops && off) a.gone = true;
+      if (a.stops && off) {
+        a.st = 'out'; // back out of sight until next time
+        a.act = null;
+      }
     } else if (a.st === 'rest') {
       a.timer -= dt * sp;
       a.lookT -= dt;
@@ -1432,36 +1446,9 @@
     tigerWasNear = near;
     if (!near && look.mode === 'off' && liveTrees().length) {
       tigerTimer -= dt * speedValue();
-      if (tigerTimer <= 0) callTiger();
+      if (tigerTimer <= 0) tigerComes(liveTiger());
     }
     for (const a of animals) if (a.scared) a.scared = Math.max(0, a.scared - dt * 0.2);
-  }
-
-  function updateTigerButton() {
-    const b = $('tiger');
-    if (b) {
-      b.hidden = !state.tigers;
-      b.disabled = tigers().length > 0;
-    }
-    const c = $('tigersOn');
-    if (c) c.checked = state.tigers;
-  }
-
-  /** Turn the tiger visits on or off. When turned off, any tiger here walks away. */
-  function setTigers(on) {
-    state.tigers = on;
-    if (!on) {
-      for (const a of tigers()) {
-        a.st = 'prowl';
-        a.stops = 1;
-        a.act = null;
-        a.facing = a.dir;
-      }
-    } else {
-      tigerTimer = Math.max(tigerTimer, rand(35, 60));
-    }
-    updateTigerButton();
-    save();
   }
 
   // ---------- a little message on the scene ----------
@@ -2617,7 +2604,6 @@
     checkTigers(dt);
     const before = animals.length;
     animals = animals.filter((a) => !a.gone && !(a.leaving && a.st === 'out'));
-    if (animals.length !== before) updateTigerButton();
     updateParticles(dt);
     if ((clockSaveT -= dt) <= 0) {
       clockSaveT = 10;
@@ -3383,16 +3369,6 @@
       openPicker(removeChoices());
     });
     setupPicker();
-    $('tiger').addEventListener('click', (ev) => {
-      bump(ev.currentTarget);
-      if (!liveTrees().length) {
-        note('Plant some trees first, so everybody can hide! 🌴');
-        return;
-      }
-      callTiger();
-    });
-    $('tigersOn').addEventListener('change', (ev) => setTigers(ev.currentTarget.checked));
-    updateTigerButton();
     document.addEventListener('touchstart', () => {}, { passive: true }); // :active on iPhone
 
     setupDivider();
@@ -3435,6 +3411,10 @@
     for (const a of animals) {
       if (swims(a)) {
         placeInPool(a, false);
+        continue;
+      }
+      if (a.kind === 'tiger') {
+        a.st = 'out'; // just out of sight
         continue;
       }
       if (kindOf(a).brave) {

@@ -242,48 +242,6 @@ button:focus-visible {
   border-color: #f0b400;
 }
 
-.tigerRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 8px;
-}
-
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px 0 8px;
-  border-radius: 12px;
-  background: #eef6e4;
-  border: 2px solid #cfe6b8;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.check input {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: #f08a24;
-}
-
-.tigerBtn {
-  flex: 1 1 auto;
-  background: #ffe2bf;
-  border-color: #f4a261;
-}
-
-.tigerBtn[hidden] {
-  display: none;
-}
-
-.tigerBtn:disabled {
-  opacity: 0.5;
-}
-
 .hint {
   margin: 8px 2px 2px;
   font-size: 13px;

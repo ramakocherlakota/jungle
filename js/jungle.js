@@ -673,6 +673,7 @@
   // Metrics in animal units: nose (front), tail end (back), top, head centre.
   // active: when the animal is up and about ('day', 'night' or 'both').
   // flies: birds and bats. swims: lives in the pool. visitor: only comes by now and then.
+  // lone: only one fits in the jungle, and it stays out of sight most of the time.
   const ANIMALS = {
     monkey: { label: 'Monkey', main: '#9a6542', light: '#f3d6b0', front: 0.38, back: -0.5, top: 0.95, head: [0.2, -0.64, 0.17], scale: 0.85, hops: true, active: 'day', nose: [0.33, -0.57] },
     elephant: { label: 'Elephant', main: '#9aa4b0', light: '#d4dbe2', front: 0.82, back: -0.66, top: 1.02, head: [0.42, -0.74, 0.25], scale: 2, active: 'day', nose: [0.58, -0.56], brave: true },
@@ -682,7 +683,7 @@
     parrot: { label: 'Parrot', main: '#e63946', light: '#ffd166', front: 0.34, back: -0.3, top: 0.78, head: [0.1, -0.62, 0.14], scale: 0.62, flies: true, active: 'day', nose: [0.3, -0.58] },
     toucan: { label: 'Toucan', main: '#24242c', light: '#fff1a8', front: 0.64, back: -0.3, top: 0.72, head: [0.08, -0.58, 0.12], scale: 0.62, flies: true, active: 'day', nose: [0.5, -0.55] },
     bat: { label: 'Fruit bat', main: '#7a5a44', light: '#e8c9a0', front: 0.55, back: -0.55, top: 0.82, head: [0, -0.55, 0.15], scale: 0.62, flies: true, active: 'night', nose: [0, -0.515] },
-    tiger: { label: 'Tiger', main: '#f08a24', light: '#fff4e2', front: 0.64, back: -1.0, top: 0.9, head: [0.4, -0.62, 0.2], scale: 1.3, active: 'both', nose: [0.6, -0.6], visitor: true, brave: true },
+    tiger: { label: 'Tiger', main: '#f08a24', light: '#fff4e2', front: 0.64, back: -1.0, top: 0.9, head: [0.4, -0.62, 0.2], scale: 1.3, active: 'both', nose: [0.6, -0.6], brave: true, lone: true },
   };
 
   function colorsOf(a) {
